@@ -29,6 +29,7 @@ import consulo.versionControlSystem.util.VcsUtil;
 import consulo.virtualFileSystem.VirtualFile;
 import git4idea.GitUtil;
 import git4idea.checkin.GitCheckinEnvironment;
+import git4idea.checkin.GitCommitOptions;
 import git4idea.index.GitIndexUtil;
 import git4idea.repo.GitRepository;
 import git4idea.util.GitFileUtils;
@@ -107,7 +108,8 @@ public final class GHSuggestedChangeApplier {
             repository,
             List.of(suggestedChangedPath),
             Set.of(suggestedChangedPath),
-            commitMessage));
+            commitMessage,
+            new GitCommitOptions()));
 
         if (!exceptions.isEmpty()) {
             List<String> messages = new ArrayList<>();

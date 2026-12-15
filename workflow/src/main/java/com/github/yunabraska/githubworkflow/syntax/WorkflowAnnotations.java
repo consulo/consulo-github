@@ -4,6 +4,7 @@
  */
 package com.github.yunabraska.githubworkflow.syntax;
 
+import consulo.navigation.NavigationRunner;
 import com.github.yunabraska.githubworkflow.git.RemoteActionProviders;
 import com.github.yunabraska.githubworkflow.model.GitHubAction;
 import com.github.yunabraska.githubworkflow.model.QuickFixExecution;
@@ -208,7 +209,7 @@ public class WorkflowAnnotations {
         action.getLocalPath(project)
             .map(path -> LocalFileSystem.getInstance().findFileByPath(path))
             .map(target -> PsiManager.getInstance(project).findFile(target))
-            .ifPresent(psiFile -> PsiNavigationSupport.getInstance().createNavigatable(project, psiFile.getVirtualFile(), 0).navigate(true));
+            .ifPresent(psiFile -> NavigationRunner.navigate(project, PsiNavigationSupport.getInstance().createNavigatable(project, psiFile.getVirtualFile(), 0), true));
     }
 
     public static Consumer<QuickFixExecution> deleteElementAction(TextRange textRange) {

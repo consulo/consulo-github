@@ -16,6 +16,7 @@
  */
 package org.jetbrains.plugins.github.pullrequest.ui.editor;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.component.ComponentScope;
 import consulo.annotation.component.ServiceAPI;
 import consulo.annotation.component.ServiceImpl;
@@ -205,7 +206,7 @@ public class GHPRReviewInEditorController implements Disposable {
             if (file == null) {
                 return;
             }
-            OpenFileDescriptorFactory.getInstance(myProject).newBuilder(file).line(lineIdx).build().navigate(true);
+            NavigationRunner.navigate(myProject, OpenFileDescriptorFactory.getInstance(myProject).newBuilder(file).line(lineIdx).build(), true);
         });
 
         myDocumentTracker.trackDocumentDiff(cs, reviewHeadContent, editor.getDocument(), model::setPostReviewChanges);

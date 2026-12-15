@@ -64,7 +64,7 @@ public class GHPRFilesManagerImpl implements GHPRFilesManager {
         String path = fs.getPath(myId, myProject, myRepository, prId, false);
         VirtualFile file = fs.refreshAndFindFileByPath(path);
         if (file != null) {
-            FileEditorManager.getInstance(myProject).openFile(file, requestFocus);
+            FileEditorManager.getInstance(myProject).openFileAsync(file, requestFocus);
         }
     }
 

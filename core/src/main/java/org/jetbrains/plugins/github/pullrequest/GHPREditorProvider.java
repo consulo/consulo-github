@@ -16,6 +16,9 @@
  */
 package org.jetbrains.plugins.github.pullrequest;
 
+import org.jspecify.annotations.Nullable;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.fileEditor.FileEditorRequest;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.application.dumb.DumbAware;
 import consulo.fileEditor.FileEditor;
@@ -26,16 +29,16 @@ import consulo.ui.annotation.RequiredUIAccess;
 import consulo.virtualFileSystem.VirtualFile;
 
 @ExtensionImpl
-public class GHPREditorProvider implements FileEditorProvider, DumbAware {
+public class GHPREditorProvider implements FileEditorProvider<FileEditorRequest<GHPRTimelineVirtualFile>>, DumbAware {
     @Override
-    public boolean accept(Project project, VirtualFile file) {
-        return file instanceof GHPRTimelineVirtualFile;
+    public Coroutine<FileEditorRequest<VirtualFile>, @Nullable FileEditorRequest<GHPRTimelineVirtualFile>> acceptAsync() {
+        return FileEditorProvider.acceptFile(GHPRTimelineVirtualFile.class);
     }
 
     @RequiredUIAccess
     @Override
-    public FileEditor createEditor(Project project, VirtualFile file) {
-        return new GHPRTimelineFileEditor((GHPRTimelineVirtualFile) file);
+    public FileEditor create(FileEditorRequest<GHPRTimelineVirtualFile> request) {
+        return new GHPRTimelineFileEditor(request.file());
     }
 
     @Override

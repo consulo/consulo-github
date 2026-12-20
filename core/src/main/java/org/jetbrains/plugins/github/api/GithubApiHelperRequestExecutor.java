@@ -32,6 +32,7 @@ import consulo.http.client.HttpStatusErrorException;
 import consulo.http.client.RequestTimeoutConfigurer;
 import consulo.review.util.FutureUtil;
 import consulo.util.lang.Pair;
+import consulo.util.lang.function.ThrowingFunction;
 import org.jetbrains.plugins.github.api.data.graphql.GHGQLRateLimit;
 import org.jetbrains.plugins.github.exceptions.GithubConfusingException;
 import org.jetbrains.plugins.github.util.GithubSettings;
@@ -356,13 +357,13 @@ class GithubApiHelperRequestExecutor extends GithubApiRequestExecutor {
             }
 
             @Override
-            public <T> T readBody(consulo.util.lang.function.ThrowableFunction<Reader, T, IOException> converter) throws IOException {
-                return converter.apply(new InputStreamReader(body, charset == null ? StandardCharsets.UTF_8 : charset));
+            public <T> T readBody(ThrowingFunction<Reader, T, IOException> converter) throws IOException {
+                return converter.applyWithException(new InputStreamReader(body, charset == null ? StandardCharsets.UTF_8 : charset));
             }
 
             @Override
-            public <T> T handleBody(consulo.util.lang.function.ThrowableFunction<InputStream, T, IOException> converter) throws IOException {
-                return converter.apply(body);
+            public <T> T handleBody(ThrowingFunction<InputStream, T, IOException> converter) throws IOException {
+                return converter.applyWithException(body);
             }
         };
     }

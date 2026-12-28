@@ -19,24 +19,30 @@ package org.jetbrains.plugins.github.authentication;
 import consulo.accountManagement.oauth.OAuthCredentials;
 import consulo.accountManagement.oauth.OAuthCredentialsAcquirer;
 import consulo.accountManagement.oauth.OAuthRequest;
+import consulo.accountManagement.oauth.OAuthRequestWithResult;
+import consulo.accountManagement.oauth.OAuthResult;
 import consulo.accountManagement.oauth.OAuthServiceBase;
-import consulo.accountManagement.oauth.PkceUtils;
 import consulo.annotation.component.ComponentScope;
 import consulo.annotation.component.ServiceAPI;
 import consulo.annotation.component.ServiceImpl;
 import consulo.application.Application;
+import consulo.application.util.concurrent.AppExecutorUtil;
 import consulo.builtinWebServer.BuiltInServerManager;
+import consulo.ui.UIAccess;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.io.Url;
 import consulo.util.io.Urls;
-import consulo.util.lang.StringUtil;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * Login to github.com in the browser via <a href="https://gh.consulo.app">gh.consulo.app</a>
+ */
 @Singleton
 @ServiceAPI(ComponentScope.APPLICATION)
 @ServiceImpl
@@ -44,25 +50,14 @@ public class GHOAuthService extends OAuthServiceBase<OAuthCredentials> {
     private static final String SERVICE_NAME = "github/oauth";
 
     private static final String SERVICE_URL_PROPERTY = "consulo.github.oauth.service.url";
+    private static final String DEFAULT_SERVICE_URL = "https://gh.consulo.app/auth/github";
 
     public static GHOAuthService getInstance() {
         return Application.get().getInstance(GHOAuthService.class);
     }
 
-    public static @Nullable Url getServiceUrl() {
-        String url = StringUtil.nullize(System.getProperty(SERVICE_URL_PROPERTY), true);
-        return url == null ? null : Urls.newFromEncoded(url);
-    }
-
-    static Url getServiceUrl(@Nullable OAuthRequest<?> request) {
-        if (request instanceof GHOAuthRequest ghRequest) {
-            return ghRequest.myServiceUrl;
-        }
-        return Objects.requireNonNull(getServiceUrl());
-    }
-
-    public static boolean isAvailable() {
-        return getServiceUrl() != null;
+    private static Url getServiceUrl() {
+        return Objects.requireNonNull(Urls.newFromEncoded(System.getProperty(SERVICE_URL_PROPERTY, DEFAULT_SERVICE_URL)));
     }
 
     @Override
@@ -70,12 +65,31 @@ public class GHOAuthService extends OAuthServiceBase<OAuthCredentials> {
         return SERVICE_NAME;
     }
 
+    @RequiredUIAccess
     public CompletableFuture<OAuthCredentials> authorize() {
-        Url serviceUrl = getServiceUrl();
-        if (serviceUrl == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException("GitHub OAuth service is not configured"));
+        UIAccess uiAccess = UIAccess.current();
+        return CompletableFuture.supplyAsync(GHOAuthKeyPair::generate, AppExecutorUtil.getAppExecutorService())
+            .thenComposeAsync(keyPair -> {
+                cancelCurrentRequest();
+                return authorize(new GHOAuthRequest(getServiceUrl(), keyPair));
+            }, uiAccess);
+    }
+
+    /**
+     * The service does not call the IDE back if the user closed the page or denied the access. Without the cancel, next login would
+     * wait for the abandoned one and never open the browser.
+     */
+    private void cancelCurrentRequest() {
+        OAuthRequestWithResult<OAuthCredentials> current = myCurrentRequest.get();
+        if (current != null) {
+            current.result().cancel(false);
         }
-        return authorize(new GHOAuthRequest(serviceUrl));
+    }
+
+    @Override
+    public @Nullable OAuthResult<OAuthCredentials> handleOAuthServerCallback(String path, Map<String, List<String>> parameters) {
+        List<String> tokenRequestId = parameters.get("tokenRequestId");
+        return super.handleOAuthServerCallback(path, tokenRequestId == null ? parameters : Map.of("code", tokenRequestId));
     }
 
     @Override
@@ -85,16 +99,13 @@ public class GHOAuthService extends OAuthServiceBase<OAuthCredentials> {
 
     private static final class GHOAuthRequest implements OAuthRequest<OAuthCredentials> {
         private final Url myServiceUrl;
-
-        private final String myCodeVerifier = PkceUtils.generateCodeVerifier();
-
-        private final String myCodeChallenge = PkceUtils.generateShaCodeChallenge(myCodeVerifier, Base64.getEncoder());
-
+        private final GHOAuthKeyPair myKeyPair;
         private final OAuthCredentialsAcquirer<OAuthCredentials> myCredentialsAcquirer;
 
-        private GHOAuthRequest(Url serviceUrl) {
+        private GHOAuthRequest(Url serviceUrl, GHOAuthKeyPair keyPair) {
             myServiceUrl = serviceUrl;
-            myCredentialsAcquirer = new GHOAuthCredentialsAcquirer(serviceUrl, myCodeVerifier);
+            myKeyPair = keyPair;
+            myCredentialsAcquirer = new GHOAuthCredentialsAcquirer(serviceUrl, keyPair);
         }
 
         private int getPort() {
@@ -113,9 +124,9 @@ public class GHOAuthService extends OAuthServiceBase<OAuthCredentials> {
 
         @Override
         public Url getAuthUrlWithParameters() {
-            return myServiceUrl.resolve("authorize").addParameters(Map.of(
-                "code_challenge", myCodeChallenge,
-                "callback_url", getAuthorizationCodeUrl().toExternalForm()
+            return myServiceUrl.addParameters(Map.of(
+                "callbackUrl", getAuthorizationCodeUrl().toExternalForm(),
+                "publicKey", myKeyPair.getPublicKey()
             ));
         }
     }

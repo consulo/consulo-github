@@ -20,9 +20,11 @@ import consulo.accountManagement.oauth.AcceptCodeHandleResult;
 import consulo.accountManagement.oauth.OAuthCallbackHandler;
 import consulo.accountManagement.oauth.OAuthResult;
 import consulo.accountManagement.oauth.OAuthService;
-import consulo.accountManagement.oauth.RedirectAcceptCodeHandleResult;
+import consulo.accountManagement.oauth.PageAcceptCodeHandleResult;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.util.io.Url;
+import consulo.github.localize.GithubLocalize;
+import consulo.localize.LocalizeValue;
+import consulo.util.lang.xml.XmlStringUtil;
 import jakarta.inject.Inject;
 
 @ExtensionImpl
@@ -41,8 +43,21 @@ public class GHOAuthCallbackHandler extends OAuthCallbackHandler {
 
     @Override
     protected AcceptCodeHandleResult handleOAuthResult(OAuthResult<?> oAuthResult) {
-        Url serviceUrl = GHOAuthService.getServiceUrl(oAuthResult.request());
-        Url redirectUrl = oAuthResult.isAccepted() ? serviceUrl.resolve("complete") : serviceUrl.resolve("error");
-        return new RedirectAcceptCodeHandleResult(redirectUrl);
+        LocalizeValue title = oAuthResult.isAccepted() ? GithubLocalize.loginOauthPageSuccessTitle() : GithubLocalize.loginOauthPageErrorTitle();
+        LocalizeValue text = oAuthResult.isAccepted() ? GithubLocalize.loginOauthPageSuccessText() : GithubLocalize.loginOauthPageErrorText();
+        return new PageAcceptCodeHandleResult("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="color-scheme" content="light dark">
+                <title>%1$s</title>
+            </head>
+            <body style="font-family: sans-serif; text-align: center; margin-top: 20vh">
+                <h1>%1$s</h1>
+                <p>%2$s</p>
+            </body>
+            </html>
+            """.formatted(XmlStringUtil.escapeString(title.get()), XmlStringUtil.escapeString(text.get())));
     }
 }

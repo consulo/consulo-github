@@ -17,32 +17,75 @@
 package org.jetbrains.plugins.github.authentication;
 
 import consulo.accountManagement.oauth.AcquireCredentialsResult;
+import consulo.accountManagement.oauth.ErrorAcquireCredentialsResult;
 import consulo.accountManagement.oauth.OAuthCredentials;
 import consulo.accountManagement.oauth.OAuthCredentialsAcquirer;
-import consulo.accountManagement.oauth.OAuthCredentialsAcquirerHttp;
 import consulo.accountManagement.oauth.SimpleOAuthCredentials;
+import consulo.accountManagement.oauth.SuccessAcquireCredentialsResult;
+import consulo.application.Application;
+import consulo.github.localize.GithubLocalize;
+import consulo.http.HttpMethod;
+import consulo.http.HttpRequestBuilderFactory;
+import consulo.http.client.HttpApiResponse;
+import consulo.logging.Logger;
 import consulo.util.io.Url;
+import org.jetbrains.plugins.github.api.GithubApiContentHelper;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.net.HttpURLConnection;
+import java.security.GeneralSecurityException;
 import java.util.Map;
-import java.util.Objects;
 
+/**
+ * Takes the encrypted token from the service by the id passed to the IDE callback, and decrypts it
+ */
 public class GHOAuthCredentialsAcquirer implements OAuthCredentialsAcquirer<OAuthCredentials> {
-    private final Url myServiceUrl;
-    private final String myCodeVerifier;
+    private static final Logger LOG = Logger.getInstance(GHOAuthCredentialsAcquirer.class);
 
-    public GHOAuthCredentialsAcquirer(Url serviceUrl, String codeVerifier) {
+    private final Url myServiceUrl;
+    private final GHOAuthKeyPair myKeyPair;
+
+    GHOAuthCredentialsAcquirer(Url serviceUrl, GHOAuthKeyPair keyPair) {
         myServiceUrl = serviceUrl;
-        myCodeVerifier = codeVerifier;
+        myKeyPair = keyPair;
     }
 
     @Override
-    public AcquireCredentialsResult<OAuthCredentials> acquireCredentials(String code) {
-        Url tokenUrl = myServiceUrl.resolve("access_token").addParameters(Map.of(
-            "code", code,
-            "code_verifier", myCodeVerifier
-        ));
+    public AcquireCredentialsResult<OAuthCredentials> acquireCredentials(String tokenRequestId) {
+        try {
+            HttpApiResponse<String> response = requestToken(tokenRequestId);
+            if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) {
+                return new ErrorAcquireCredentialsResult<>(GithubLocalize.loginOauthTokenExpired().get());
+            }
+            if (response.statusCode() != HttpURLConnection.HTTP_OK) {
+                return new ErrorAcquireCredentialsResult<>(GithubLocalize.loginOauthServiceError(response.statusCode()).get());
+            }
 
-        return OAuthCredentialsAcquirerHttp.requestToken(tokenUrl, response ->
-            new SimpleOAuthCredentials(Objects.requireNonNull(response.header("X-OAuth-Token"))));
+            Map<String, String> body = GithubApiContentHelper.readJsonMap(new StringReader(response.body()));
+            String encryptedToken = body.get("encrypted_token");
+            if (encryptedToken == null) {
+                return new ErrorAcquireCredentialsResult<>(GithubLocalize.loginOauthInvalidToken().get());
+            }
+            return new SuccessAcquireCredentialsResult<>(new SimpleOAuthCredentials(myKeyPair.decrypt(encryptedToken, tokenRequestId)));
+        }
+        catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
+            LOG.warn("Cannot acquire GitHub token", e);
+            return new ErrorAcquireCredentialsResult<>(GithubLocalize.loginOauthInvalidToken().get());
+        }
+    }
+
+    private HttpApiResponse<String> requestToken(String tokenRequestId) throws IOException {
+        Url url = myServiceUrl.resolve("token").addParameters(Map.of("tokenRequestId", tokenRequestId));
+        HttpRequestBuilderFactory factory = Application.get().getInstance(HttpRequestBuilderFactory.class);
+        return factory.newBuilder(url.toExternalForm(), HttpMethod.GET)
+            .accept("application/json")
+            .allowErrorCodes(true)
+            .connect(request -> new HttpApiResponse<>(
+                request.getURL(),
+                request.statusCode(),
+                request.responseHeaders(),
+                request.readString(null)
+            ));
     }
 }

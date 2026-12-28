@@ -109,18 +109,16 @@ public class GithubAccountType implements AccountType<GithubScope> {
                 return GHSecurityUtil.buildNewTokenUrl(toServerPath(serverUrl), ids.isEmpty() ? GHSecurityUtil.MASTER_SCOPES : ids);
             }
         });
-        if (GHOAuthService.isAvailable()) {
-            configs.add(new OAuthAuthorizeConfig() {
-                @Override
-                public CompletableFuture<? extends OAuthCredentials> authorize(@Nullable String serverUrl, Set<? extends AccountScope> scopes) {
-                    if (!toServerPath(serverUrl).isGithubDotCom()) {
-                        return CompletableFuture.failedFuture(
-                            new IllegalArgumentException(GithubLocalize.loginOauthGithubComOnly().get()));
-                    }
-                    return GHOAuthService.getInstance().authorize();
+        configs.add(new OAuthAuthorizeConfig() {
+            @Override
+            public CompletableFuture<? extends OAuthCredentials> authorize(@Nullable String serverUrl, Set<? extends AccountScope> scopes) {
+                if (!toServerPath(serverUrl).isGithubDotCom()) {
+                    return CompletableFuture.failedFuture(
+                        new IllegalArgumentException(GithubLocalize.loginOauthGithubComOnly().get()));
                 }
-            });
-        }
+                return GHOAuthService.getInstance().authorize();
+            }
+        });
         return configs;
     }
 

@@ -256,6 +256,20 @@ login.account.already.added:
     text: Account ''{0}'' already added
 login.oauth.github.com.only:
     text: 'Log in via GitHub is available for github.com only, use a token for GitHub Enterprise'
+login.oauth.invalid.token:
+    text: Cannot read the token received from the login service
+login.oauth.page.error.text:
+    text: Return to the IDE to see the details and try again.
+login.oauth.page.error.title:
+    text: Authorization Failed
+login.oauth.page.success.text:
+    text: GitHub account is authorized. You can close this tab and return to the IDE.
+login.oauth.page.success.title:
+    text: Authorization Successful
+login.oauth.service.error:
+    text: 'Login service responded with an error, HTTP status {0}'
+login.oauth.token.expired:
+    text: The login request has expired, try again
 login.to.github:
     text: Log In to GitHub
 login.to.github.enterprise:

@@ -133,10 +133,8 @@ public final class GHAccountsUtil {
                                                           @Nullable Component parentComponent,
                                                           Consumer<@Nullable Account> onLogin) {
         DefaultActionGroup group = new DefaultActionGroup();
-        if (GHOAuthService.isAvailable()) {
-            group.add(createLoginAction(GithubLocalize.actionGithubAccountsAddghaccountText(),
-                GithubServerPath.DEFAULT_SERVER, AuthorizationType.OAUTH, project, parentComponent, onLogin));
-        }
+        group.add(createLoginAction(GithubLocalize.actionGithubAccountsAddghaccountText(),
+            GithubServerPath.DEFAULT_SERVER, AuthorizationType.OAUTH, project, parentComponent, onLogin));
         group.add(createLoginAction(ReviewLocalize.accountsActionAddAccountWithToken(),
             GithubServerPath.DEFAULT_SERVER, AuthorizationType.TOKEN, project, parentComponent, onLogin));
         group.add(AnSeparator.create());

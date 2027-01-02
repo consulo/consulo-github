@@ -67,7 +67,7 @@ public class IconRenderer extends GutterIconRenderer {
             return LocalizeValue.empty();
         }
         return LocalizeValue.of(myQuickFixes.stream()
-            .map(fix -> fix.getText().get())
+            .map(fix -> fix.getName().get())
             .distinct()
             .collect(Collectors.joining("\n")));
     }

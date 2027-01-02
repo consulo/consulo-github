@@ -4,6 +4,8 @@
  */
 package com.github.yunabraska.githubworkflow.model;
 
+import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
@@ -17,7 +19,7 @@ public class CustomClickAction extends AnAction {
     private final PsiElement myPsiElement;
 
     public CustomClickAction(SyntaxAnnotation quickFix, PsiElement psiElement) {
-        super(quickFix.getText());
+        super(quickFix.getName());
         myQuickFix = quickFix;
         myPsiElement = psiElement;
     }
@@ -26,8 +28,12 @@ public class CustomClickAction extends AnAction {
     @Override
     public void actionPerformed(AnActionEvent e) {
         Project project = getProject(myPsiElement);
-        if (project != null && myQuickFix.isAvailable(project, null, myPsiElement.getContainingFile())) {
-            myQuickFix.invoke(project, null, myPsiElement.getContainingFile());
+        if (project != null) {
+            ProblemDescriptor descriptor =
+                IntentionContext.of(project, null, myPsiElement.getContainingFile()).createDescriptor(myQuickFix);
+            if (myQuickFix.isAvailable(descriptor)) {
+                myQuickFix.applyFix(project, descriptor);
+            }
         }
     }
 }

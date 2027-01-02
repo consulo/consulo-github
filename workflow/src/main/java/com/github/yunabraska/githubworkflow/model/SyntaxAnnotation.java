@@ -10,11 +10,11 @@ import consulo.document.util.TextRange;
 import consulo.language.editor.annotation.AnnotationBuilder;
 import consulo.language.editor.annotation.AnnotationHolder;
 import consulo.language.editor.annotation.HighlightSeverity;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.inspection.ProblemHighlightType;
-import consulo.language.editor.intention.IntentionAction;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.image.Image;
@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 
 import static java.util.Optional.ofNullable;
 
-public class SyntaxAnnotation implements IntentionAction, Iconable {
+public class SyntaxAnnotation implements LocalQuickFix, Iconable {
     private final LocalizeValue myText;
     private final @Nullable NodeIcon myIcon;
     private final HighlightSeverity myLevel;
@@ -67,7 +67,9 @@ public class SyntaxAnnotation implements IntentionAction, Iconable {
     }
 
     @Override
-    public void invoke(Project project, @Nullable Editor editor, @Nullable PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+        Editor editor = descriptor.getEditor();
+        PsiFile file = descriptor.getFile();
         ofNullable(myExecute).ifPresent(projectConsumer -> projectConsumer.accept(new QuickFixExecution(this, project, editor, file)));
     }
 
@@ -116,12 +118,12 @@ public class SyntaxAnnotation implements IntentionAction, Iconable {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return myText;
     }
 
     @Override
-    public boolean isAvailable(Project project, @Nullable Editor editor, @Nullable PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
         return true;
     }
 
@@ -143,12 +145,12 @@ public class SyntaxAnnotation implements IntentionAction, Iconable {
             return false;
         }
         SyntaxAnnotation syntaxAnnotation = (SyntaxAnnotation) o;
-        return Objects.equals(getText().get(), syntaxAnnotation.getText().get());
+        return Objects.equals(getName().get(), syntaxAnnotation.getName().get());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getText().get());
+        return Objects.hash(getName().get());
     }
 
     @Override
